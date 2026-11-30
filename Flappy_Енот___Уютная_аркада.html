@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Енот — Уютная аркада</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #334155 100%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    canvas {
+      touch-action: none;
+      display: block;
+    }
+    .game-frame {
+      border: 4px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+    }
+    .btn-tap {
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .btn-tap:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <div class="w-full max-w-lg flex flex-col gap-2.5">
+
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/75 backdrop-blur-md rounded-2xl px-3.5 py-2 border border-white/10">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-xl">🦝</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">Flappy Енот</h1>
+          <p class="text-[11px] text-slate-400 leading-tight">Тапай и собирай пончики</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="bg-slate-800/90 border border-white/10 rounded-xl px-2.5 py-1 text-center min-w-[64px]">
+          <div class="text-[9px] uppercase tracking-wider font-bold text-slate-400">Счёт</div>
+          <div id="scoreVal" class="text-base font-black text-amber-400 tabular-nums leading-tight">0</div>
+        </div>
+        <div class="bg-slate-800/90 border border-white/10 rounded-xl px-2.5 py-1 text-center min-w-[64px]">
+          <div class="text-[9px] uppercase tracking-wider font-bold text-slate-400">Рекорд</div>
+          <div id="bestVal" class="text-base font-black text-emerald-400 tabular-nums leading-tight">0</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="muteBtn" type="button" title="Звук (M)" class="btn-tap px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-white/10 flex items-center gap-1">
+          <span id="muteIcon">🔊</span>
+        </button>
+        <button id="bossBtn" type="button" title="Босс идёт (Esc)" class="btn-tap px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-white/10 flex items-center gap-1">
+          <span>📊</span>
+          <span class="hidden sm:inline">Босс</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Game Canvas Container -->
+    <div id="canvasContainer" class="relative w-full aspect-[3/4] max-h-[76vh] game-frame rounded-3xl overflow-hidden bg-sky-900">
+      <canvas id="gameCanvas" class="w-full h-full cursor-pointer"></canvas>
+
+      <!-- Active Shield Indicator -->
+      <div id="shieldPill" class="hidden pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-cyan-500/90 text-white text-xs font-extrabold shadow-md flex items-center gap-1">
+        <span>🫧</span>
+        <span>Щит активен</span>
+      </div>
+
+      <!-- Time of Day Pill -->
+      <div id="timePill" class="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-sm text-white/90 text-[11px] font-bold">
+        ☀️ День
+      </div>
+
+      <!-- Start Overlay -->
+      <div id="startModal" class="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 z-10">
+        <div class="bg-slate-900/95 border border-white/15 rounded-3xl p-5 w-full max-w-xs text-center shadow-2xl">
+          <div class="text-4xl mb-1.5">🦝✨</div>
+          <h2 class="text-xl font-black text-white mb-1">Полетели!</h2>
+          <p class="text-xs text-slate-300 mb-4">Жми <span class="font-bold text-amber-300">Пробел</span>, <span class="font-bold text-amber-300">клик</span> или <span class="font-bold text-amber-300">тап</span>, чтобы енотик махал плащом. Собирай пончики и пузыри-щиты!</p>
+
+          <!-- Difficulty Picker -->
+          <div class="mb-4">
+            <div class="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">Сложность</div>
+            <div class="grid grid-cols-3 gap-1.5" id="diffGroup">
+              <button type="button" data-diff="chill" class="diff-btn py-1.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-white/10 text-slate-300 hover:bg-slate-700">Чилл</button>
+              <button type="button" data-diff="classic" class="diff-btn py-1.5 rounded-xl text-xs font-bold border transition bg-amber-500 border-amber-400 text-slate-950">Классика</button>
+              <button type="button" data-diff="hard" class="diff-btn py-1.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-white/10 text-slate-300 hover:bg-slate-700">Хард</button>
+            </div>
+          </div>
+
+          <button id="startBtn" type="button" class="btn-tap w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm shadow-lg">
+            Старт!
+          </button>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameOverModal" class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="bg-slate-900/95 border border-white/15 rounded-3xl p-5 w-full max-w-xs text-center shadow-2xl">
+          <div id="medalIcon" class="text-4xl mb-1">🥉</div>
+          <h2 class="text-xl font-black text-white mb-0.5">Бум! Енотик приземлился</h2>
+          <p id="medalLabel" class="text-xs text-amber-300 font-semibold mb-4">Попробуй ещё разок!</p>
+
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <div class="bg-slate-800 rounded-xl p-2 border border-white/10">
+              <div class="text-[9px] font-bold uppercase text-slate-400">Счёт</div>
+              <div id="finalScore" class="text-lg font-black text-amber-400">0</div>
+            </div>
+            <div class="bg-slate-800 rounded-xl p-2 border border-white/10">
+              <div class="text-[9px] font-bold uppercase text-slate-400">Пончики</div>
+              <div id="finalSnacks" class="text-lg font-black text-pink-400">0</div>
+            </div>
+            <div class="bg-slate-800 rounded-xl p-2 border border-white/10">
+              <div class="text-[9px] font-bold uppercase text-slate-400">Рекорд</div>
+              <div id="finalBest" class="text-lg font-black text-emerald-400">0</div>
+            </div>
+          </div>
+
+          <div id="newRecordTag" class="hidden mb-3 inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+            🏆 Новый рекорд!
+          </div>
+
+          <button id="playAgainBtn" type="button" class="btn-tap w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm shadow-lg">
+            Ещё раз (Пробел)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Hint -->
+    <div class="text-[11px] text-slate-400 text-center px-2">
+      <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-white/10 font-mono text-[10px] text-slate-200">Пробел</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-white/10 font-mono text-[10px] text-slate-200">↑</kbd> / клик — взмах &nbsp;•&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-white/10 font-mono text-[10px] text-slate-200">M</kbd> — звук &nbsp;•&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-white/10 font-mono text-[10px] text-slate-200">Esc</kbd> — босс идёт
+    </div>
+  </div>
+
+  <!-- Stealth Boss Mode Overlay -->
+  <div id="bossOverlay" class="hidden fixed inset-0 bg-slate-50 z-50 overflow-auto p-4 sm:p-8 text-slate-800">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Операционная аналитика • Q4</div>
+          <h2 class="text-xl font-bold text-slate-900">Сводный отчёт по выполнению KPI</h2>
+        </div>
+        <button id="resumeFromBossBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+          Вернуться (Esc)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Выполнение плана</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">94.2%</div>
+          <div class="text-xs text-emerald-600 mt-1">+2.4% к прошлому месяцу</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Закрытые задачи</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">184</div>
+          <div class="text-xs text-slate-500 mt-1">В работе: 12</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500">Индекс SLA</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">99.1%</div>
+          <div class="text-xs text-emerald-600 mt-1">В пределах нормы</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Направление</th>
+              <th class="px-4 py-3">Ответственный</th>
+              <th class="px-4 py-3">Прогресс</th>
+              <th class="px-4 py-3">Статус</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-3 font-medium">Оптимизация логистики</td>
+              <td class="px-4 py-3 text-slate-500">Отдел снабжения</td>
+              <td class="px-4 py-3">88%</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-xs font-medium">В графике</span></td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium">Аудит документооборота</td>
+              <td class="px-4 py-3 text-slate-500">Финансовый блок</td>
+              <td class="px-4 py-3">100%</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium">Завершено</span></td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium">Синхронизация CRM</td>
+              <td class="px-4 py-3 text-slate-500">ИТ-департамент</td>
+              <td class="px-4 py-3">72%</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-xs font-medium">На проверке</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // Logical coordinates
+      const W = 390;
+      const H = 520;
+      const GROUND_H = 54;
+      const PLAY_H = H - GROUND_H;
+
+      const DIFFICULTIES = {
+        chill:   { gravity: 0.32, jump: -6.4, speed: 2.35, gap: 146, spawnDist: 215 },
+        classic: { gravity: 0.39, jump: -7.1, speed: 2.85, gap: 126, spawnDist: 195 },
+        hard:    { gravity: 0.46, jump: -7.7, speed: 3.45, gap: 112, spawnDist: 178 }
+      };
+
+      // DOM
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+
+      const scoreEl = document.getElementById('scoreVal');
+      const bestEl = document.getElementById('bestVal');
+      const shieldPill = document.getElementById('shieldPill');
+      const timePill = document.getElementById('timePill');
+
+      const startModal = document.getElementById('startModal');
+      const startBtn = document.getElementById('startBtn');
+      const diffBtns = document.querySelectorAll('.diff-btn');
+
+      const gameOverModal = document.getElementById('gameOverModal');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalSnacksEl = document.getElementById('finalSnacks');
+      const finalBestEl = document.getElementById('finalBest');
+      const medalIconEl = document.getElementById('medalIcon');
+      const medalLabelEl = document.getElementById('medalLabel');
+      const newRecordTag = document.getElementById('newRecordTag');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const muteIcon = document.getElementById('muteIcon');
+      const bossBtn = document.getElementById('bossBtn');
+      const bossOverlay = document.getElementById('bossOverlay');
+      const resumeFromBossBtn = document.getElementById('resumeFromBossBtn');
+
+      // --- Web Audio API ---
+      let audioCtx = null;
+      let isMuted = false;
+
+      function ensureAudio() {
+        if (isMuted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playFlapSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      function playScoreSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(587, now);
+        osc.frequency.setValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      function playSnackSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const notes = [660, 880, 1100];
+        notes.forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + i * 0.04);
+          gain.gain.setValueAtTime(0.11, now + i * 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.1);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now + i * 0.04);
+          osc.stop(now + i * 0.04 + 0.1);
+        });
+      }
+
+      function playHitSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      // --- Storage ---
+      function loadBest() {
+        try {
+          return parseInt(localStorage.getItem('flappy_raccoon_best') || '0', 10) || 0;
+        } catch { return 0; }
+      }
+      function saveBest(v) {
+        try { localStorage.setItem('flappy_raccoon_best', String(v)); } catch {}
+      }
+
+      // --- State ---
+      let difficulty = 'classic';
+      let state = 'ready'; // 'ready' | 'playing' | 'gameover'
+      let isBossMode = false;
+
+      let raccoon = {
+        x: 96,
+        y: PLAY_H * 0.46,
+        vy: 0,
+        r: 17,
+        rot: 0,
+        flapTimer: 0,
+        hasShield: false,
+        invulnTimer: 0
+      };
+
+      let pipes = [];
+      let snacks = [];
+      let particles = [];
+      let floatingTexts = [];
+      let clouds = [];
+      let stars = [];
+
+      let score = 0;
+      let snacksEaten = 0;
+      let bestScore = loadBest();
+      let groundOffset = 0;
+      let distSincePipe = 0;
+      let screenShake = 0;
+      let blinkClock = 0;
+      let animId = null;
+      let lastTime = performance.now();
+
+      // Init ambient clouds & stars
+      function initScenery() {
+        clouds = Array.from({ length: 5 }, (_, i) => ({
+          x: i * 95 + Math.random() * 40,
+          y: 45 + Math.random() * 140,
+          s: 0.65 + Math.random() * 0.55,
+          spd: 0.25 + Math.random() * 0.25
+        }));
+        stars = Array.from({ length: 28 }, () => ({
+          x: Math.random() * W,
+          y: Math.random() * (PLAY_H * 0.65),
+          r: 0.8 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      function resetGame(startImmediately = false) {
+        raccoon = {
+          x: 96,
+          y: PLAY_H * 0.45,
+          vy: 0,
+          r: 17,
+          rot: 0,
+          flapTimer: 0,
+          hasShield: false,
+          invulnTimer: 0
+        };
+        pipes = [];
+        snacks = [];
+        particles = [];
+        floatingTexts = [];
+        score = 0;
+        snacksEaten = 0;
+        distSincePipe = 999;
+        screenShake = 0;
+
+        shieldPill.classList.add('hidden');
+        gameOverModal.classList.add('hidden');
+
+        if (startImmediately) {
+          state = 'playing';
+          startModal.classList.add('hidden');
+          flap();
+        } else {
+          state = 'ready';
+          startModal.classList.remove('hidden');
+        }
+        syncHUD();
+      }
+
+      function syncHUD() {
+        scoreEl.textContent = score;
+        bestEl.textContent = bestScore;
+        if (raccoon.hasShield) {
+          shieldPill.classList.remove('hidden');
+        } else {
+          shieldPill.classList.add('hidden');
+        }
+        const phase = Math.floor(score / 10) % 3;
+        if (phase === 0) timePill.textContent = '☀️ День';
+        else if (phase === 1) timePill.textContent = '🌇 Закат';
+        else timePill.textContent = '🌙 Ночь';
+      }
+
+      function flap() {
+        if (isBossMode || state === 'gameover') return;
+        ensureAudio();
+        if (state === 'ready') {
+          state = 'playing';
+          startModal.classList.add('hidden');
+        }
+        const cfg = DIFFICULTIES[difficulty];
+        raccoon.vy = cfg.jump;
+        raccoon.flapTimer = 0.22;
+        playFlapSound();
+        spawnParticles(raccoon.x - 12, raccoon.y + 4, 'rgba(255,255,255,0.7)', 5);
+      }
+
+      function spawnParticles(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 1 + Math.random() * 3;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: 2 + Math.random() * 2.5,
+            color,
+            life: 1
+          });
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color = '#fbbf24') {
+        floatingTexts.push({ x, y, text, color, life: 1 });
+      }
+
+      function spawnPipe() {
+        const cfg = DIFFICULTIES[difficulty];
+        const minTop = 58;
+        const maxTop = PLAY_H - cfg.gap - 64;
+        const topH = minTop + Math.random() * (maxTop - minTop);
+        const pipeW = 56;
+        pipes.push({
+          x: W + 20,
+          w: pipeW,
+          topH,
+          gap: cfg.gap,
+          passed: false
+        });
+
+        // Spawn a donut or shield bubble inside/near the gap
+        const roll = Math.random();
+        if (roll < 0.65) {
+          snacks.push({
+            x: W + 20 + pipeW / 2,
+            y: topH + cfg.gap * (0.3 + Math.random() * 0.4),
+            r: 11,
+            type: roll < 0.14 && !raccoon.hasShield ? 'shield' : 'donut',
+            bob: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function triggerGameOver() {
+        state = 'gameover';
+        screenShake = 12;
+        playHitSound();
+        spawnParticles(raccoon.x, raccoon.y, '#fbbf24', 18);
+
+        const isNew = score > 0 && score >= bestScore;
+        finalScoreEl.textContent = score;
+        finalSnacksEl.textContent = snacksEaten;
+        finalBestEl.textContent = bestScore;
+
+        if (score >= 100) {
+          medalIconEl.textContent = '💎';
+          medalLabelEl.textContent = 'Платиновый Енот-Ас!';
+        } else if (score >= 50) {
+          medalIconEl.textContent = '🥇';
+          medalLabelEl.textContent = 'Золотой полёт!';
+        } else if (score >= 25) {
+          medalIconEl.textContent = '🥈';
+          medalLabelEl.textContent = 'Серебряный летун!';
+        } else if (score >= 10) {
+          medalIconEl.textContent = '🥉';
+          medalLabelEl.textContent = 'Бронзовый старт!';
+        } else {
+          medalIconEl.textContent = '🦝💨';
+          medalLabelEl.textContent = 'Енотик только разогревается!';
+        }
+
+        if (isNew) newRecordTag.classList.remove('hidden');
+        else newRecordTag.classList.add('hidden');
+
+        gameOverModal.classList.remove('hidden');
+      }
+
+      function update(dt) {
+        const f = Math.min(dt, 0.04) * 60;
+        const cfg = DIFFICULTIES[difficulty];
+        const speedBoost = Math.min(1.0, score * 0.012);
+        const curSpeed = cfg.speed + speedBoost;
+
+        // Clouds
+        for (const c of clouds) {
+          c.x -= c.spd * f;
+          if (c.x < -80) c.x = W + 60;
+        }
+
+        if (state === 'ready') {
+          raccoon.y = PLAY_H * 0.45 + Math.sin(blinkClock * 3.5) * 7;
+          groundOffset = (groundOffset + curSpeed * 0.6 * f) % 32;
+          return;
+        }
+
+        if (state !== 'playing') return;
+
+        groundOffset = (groundOffset + curSpeed * f) % 32;
+
+        // Raccoon physics
+        raccoon.vy += cfg.gravity * f;
+        raccoon.y += raccoon.vy * f;
+        raccoon.flapTimer = Math.max(0, raccoon.flapTimer - dt);
+        raccoon.invulnTimer = Math.max(0, raccoon.invulnTimer - dt);
+
+        const targetRot = raccoon.vy < 0 ? -0.42 : Math.min(1.15, raccoon.vy * 0.095);
+        raccoon.rot += (targetRot - raccoon.rot) * 0.18;
+
+        // Ceiling / Ground
+        if (raccoon.y - raccoon.r < 0) {
+          raccoon.y = raccoon.r;
+          raccoon.vy = 0;
+        }
+        if (raccoon.y + raccoon.r >= PLAY_H) {
+          raccoon.y = PLAY_H - raccoon.r;
+          triggerGameOver();
+          return;
+        }
+
+        // Pipes
+        distSincePipe += curSpeed * f;
+        if (distSincePipe >= cfg.spawnDist) {
+          distSincePipe = 0;
+          spawnPipe();
+        }
+
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          const p = pipes[i];
+          p.x -= curSpeed * f;
+
+          // Score check
+          if (!p.passed && p.x + p.w < raccoon.x) {
+            p.passed = true;
+            score++;
+            if (score > bestScore) {
+              bestScore = score;
+              saveBest(bestScore);
+            }
+            playScoreSound();
+            syncHUD();
+          }
+
+          // Collision check (forgiving hitbox: r - 3)
+          const hitR = raccoon.r - 3;
+          if (raccoon.invulnTimer <= 0 &&
+              raccoon.x + hitR > p.x && raccoon.x - hitR < p.x + p.w) {
+            const hitTop = raccoon.y - hitR < p.topH;
+            const hitBot = raccoon.y + hitR > p.topH + p.gap;
+            if (hitTop || hitBot) {
+              if (raccoon.hasShield) {
+                raccoon.hasShield = false;
+                raccoon.invulnTimer = 1.1;
+                raccoon.vy = cfg.jump * 0.65;
+                screenShake = 8;
+                spawnParticles(raccoon.x, raccoon.y, '#22d3ee', 16);
+                spawnFloatingText(raccoon.x, raccoon.y - 20, 'Щит спас!', '#22d3ee');
+                playHitSound();
+                syncHUD();
+              } else {
+                triggerGameOver();
+                return;
+              }
+            }
+          }
+
+          if (p.x + p.w < -20) {
+            pipes.splice(i, 1);
+          }
+        }
+
+        // Snacks
+        for (let i = snacks.length - 1; i >= 0; i--) {
+          const s = snacks[i];
+          s.x -= curSpeed * f;
+          s.bob += 0.08 * f;
+          const sy = s.y + Math.sin(s.bob) * 4;
+
+          const dx = raccoon.x - s.x;
+          const dy = raccoon.y - sy;
+          if (dx * dx + dy * dy < (raccoon.r + s.r + 3) ** 2) {
+            if (s.type === 'shield') {
+              raccoon.hasShield = true;
+              spawnParticles(s.x, sy, '#22d3ee', 14);
+              spawnFloatingText(s.x, sy - 10, '+Щит!', '#22d3ee');
+            } else {
+              snacksEaten++;
+              score += 3;
+              if (score > bestScore) {
+                bestScore = score;
+                saveBest(bestScore);
+              }
+              spawnParticles(s.x, sy, '#f472b6', 12);
+              spawnFloatingText(s.x, sy - 10, '+3 🍩', '#f472b6');
+            }
+            playSnackSound();
+            syncHUD();
+            snacks.splice(i, 1);
+            continue;
+          }
+          if (s.x < -30) snacks.splice(i, 1);
+        }
+
+        // Particles & Floating texts
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * f;
+          pt.y += pt.vy * f;
+          pt.life -= 0.03 * f;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 0.9 * f;
+          ft.life -= 0.025 * f;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      // --- Drawing ---
+      function drawSky() {
+        const phase = Math.floor(score / 10) % 3;
+        const grad = ctx.createLinearGradient(0, 0, 0, PLAY_H);
+        if (phase === 0) {
+          grad.addColorStop(0, '#38bdf8');
+          grad.addColorStop(1, '#bae6fd');
+        } else if (phase === 1) {
+          grad.addColorStop(0, '#7c3aed');
+          grad.addColorStop(0.55, '#f97316');
+          grad.addColorStop(1, '#fde047');
+        } else {
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(1, '#1e3a8a');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, PLAY_H);
+
+        // Stars at night/sunset
+        if (phase >= 1) {
+          for (const st of stars) {
+            const alpha = (phase === 2 ? 0.85 : 0.35) * (0.5 + 0.5 * Math.sin(blinkClock * 2.5 + st.phase));
+            ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Clouds
+        ctx.fillStyle = phase === 2 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.75)';
+        for (const c of clouds) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.s, c.s);
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.arc(16, -6, 15, 0, Math.PI * 2);
+          ctx.arc(32, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPipe(p) {
+        const capH = 22;
+        const capOver = 5;
+
+        // Top pipe
+        const topGrad = ctx.createLinearGradient(p.x, 0, p.x + p.w, 0);
+        topGrad.addColorStop(0, '#15803d');
+        topGrad.addColorStop(0.35, '#4ade80');
+        topGrad.addColorStop(1, '#166534');
+
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(p.x, 0, p.w, p.topH - capH);
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, -2, p.w, p.topH - capH + 2);
+
+        // Top cap
+        ctx.fillRect(p.x - capOver, p.topH - capH, p.w + capOver * 2, capH);
+        ctx.strokeRect(p.x - capOver, p.topH - capH, p.w + capOver * 2, capH);
+
+        // Bottom pipe
+        const botY = p.topH + p.gap;
+        const botH = PLAY_H - botY;
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(p.x, botY + capH, p.w, botH - capH);
+        ctx.strokeRect(p.x, botY + capH, p.w, botH - capH + 2);
+
+        // Bottom cap
+        ctx.fillRect(p.x - capOver, botY, p.w + capOver * 2, capH);
+        ctx.strokeRect(p.x - capOver, botY, p.w + capOver * 2, capH);
+      }
+
+      function drawSnack(s) {
+        const sy = s.y + Math.sin(s.bob) * 4;
+        ctx.save();
+        ctx.translate(s.x, sy);
+        if (s.type === 'shield') {
+          ctx.beginPath();
+          ctx.arc(0, 0, s.r + 2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.32)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#22d3ee';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-3, -3, 3, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        } else {
+          // Cute Pink Donut
+          ctx.beginPath();
+          ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, -1, s.r * 0.88, 0, Math.PI * 2);
+          ctx.fillStyle = '#f472b6';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, s.r * 0.34, 0, Math.PI * 2);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawRaccoonHero() {
+        if (raccoon.invulnTimer > 0 && Math.floor(blinkClock * 16) % 2 === 0) return;
+
+        const r = raccoon.r;
+        ctx.save();
+        ctx.translate(raccoon.x, raccoon.y);
+        ctx.rotate(raccoon.rot);
+
+        // Fluttering Red Cape
+        const capeWave = raccoon.flapTimer > 0 ? -8 : Math.sin(blinkClock * 12) * 3;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.3, -r * 0.2);
+        ctx.quadraticCurveTo(-r * 1.4, capeWave, -r * 1.65, r * 0.45 + capeWave * 0.5);
+        ctx.lineTo(-r * 0.4, r * 0.55);
+        ctx.closePath();
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+
+        // Ears
+        [-1, 1].forEach(side => {
+          ctx.beginPath();
+          ctx.arc(side * r * 0.42, -r * 0.72, r * 0.32, 0, Math.PI * 2);
+          ctx.fillStyle = '#64748b';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(side * r * 0.42, -r * 0.72, r * 0.16, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbcfe8';
+          ctx.fill();
+        });
+
+        // Body/Head
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#64748b';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#334155';
+        ctx.stroke();
+
+        // Light snout/cheeks
+        ctx.beginPath();
+        ctx.ellipse(r * 0.12, r * 0.28, r * 0.72, r * 0.48, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fill();
+
+        // Bandit Mask
+        ctx.beginPath();
+        ctx.ellipse(r * 0.25, -r * 0.1, r * 0.58, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+
+        // Cute Eye
+        ctx.beginPath();
+        ctx.arc(r * 0.38, -r * 0.12, r * 0.18, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(r * 0.43, -r * 0.12, r * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+
+        // Nose
+        ctx.beginPath();
+        ctx.arc(r * 0.85, r * 0.12, r * 0.14, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+
+        // Little flapping paw
+        const pawY = raccoon.flapTimer > 0 ? -r * 0.35 : r * 0.22;
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.1, pawY, r * 0.35, r * 0.2, raccoon.flapTimer > 0 ? -0.5 : 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = '#475569';
+        ctx.fill();
+
+        // Shield Bubble
+        if (raccoon.hasShield) {
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawGround() {
+        // Grass top
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(0, PLAY_H, W, 14);
+        // Stripes
+        ctx.fillStyle = '#16a34a';
+        for (let gx = -groundOffset; gx < W + 32; gx += 32) {
+          ctx.beginPath();
+          ctx.moveTo(gx, PLAY_H);
+          ctx.lineTo(gx + 16, PLAY_H);
+          ctx.lineTo(gx + 8, PLAY_H + 14);
+          ctx.lineTo(gx - 8, PLAY_H + 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Dirt
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(0, PLAY_H + 14, W, GROUND_H - 14);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(0, PLAY_H + 14, W, 4);
+      }
+
+      function render() {
+        const cw = canvas.width;
+        const ch = canvas.height;
+        ctx.save();
+        ctx.scale(cw / W, ch / H);
+
+        if (screenShake > 0) {
+          ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+          screenShake *= 0.85;
+          if (screenShake < 0.4) screenShake = 0;
+        }
+
+        drawSky();
+        for (const p of pipes) drawPipe(p);
+        for (const s of snacks) drawSnack(s);
+        drawGround();
+        drawRaccoonHero();
+
+        for (const pt of particles) {
+          ctx.save();
+          ctx.globalAlpha = pt.life;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        for (const ft of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = ft.life;
+          ctx.font = '800 14px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        blinkClock += dt;
+
+        if (!isBossMode) {
+          update(dt);
+        }
+        render();
+        animId = requestAnimationFrame(loop);
+      }
+
+      // --- Controls ---
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        flap();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          toggleBossMode();
+          return;
+        }
+        if (isBossMode) return;
+        if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+          toggleMute();
+          return;
+        }
+        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          if (state === 'gameover') {
+            resetGame(true);
+          } else {
+            flap();
+          }
+        }
+      });
+
+      diffBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          difficulty = btn.dataset.diff;
+          diffBtns.forEach(b => {
+            if (b.dataset.diff === difficulty) {
+              b.className = 'diff-btn py-1.5 rounded-xl text-xs font-bold border transition bg-amber-500 border-amber-400 text-slate-950';
+            } else {
+              b.className = 'diff-btn py-1.5 rounded-xl text-xs font-bold border transition bg-slate-800 border-white/10 text-slate-300 hover:bg-slate-700';
+            }
+          });
+        });
+      });
+
+      startBtn.addEventListener('click', () => resetGame(true));
+      playAgainBtn.addEventListener('click', () => resetGame(true));
+
+      function toggleMute() {
+        isMuted = !isMuted;
+        muteIcon.textContent = isMuted ? '🔇' : '🔊';
+      }
+      function toggleBossMode() {
+        isBossMode = !isBossMode;
+        if (isBossMode) bossOverlay.classList.remove('hidden');
+        else {
+          bossOverlay.classList.add('hidden');
+          lastTime = performance.now();
+        }
+      }
+
+      muteBtn.addEventListener('click', toggleMute);
+      bossBtn.addEventListener('click', toggleBossMode);
+      resumeFromBossBtn.addEventListener('click', toggleBossMode);
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        render();
+      });
+
+      window.onload = () => {
+        initScenery();
+        resizeCanvas();
+        resetGame(false);
+        if (animId) cancelAnimationFrame(animId);
+        lastTime = performance.now();
+        animId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
